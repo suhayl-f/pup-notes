@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixelPup - Chalkboard &amp; Dates</title>
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;background:#0b0f14;color:#e8f1ff;font-family:system-ui,sans-serif;padding:16px;text-align:center}
+  h1{font-size:22px;margin:8px 0 4px}
+  .sub{color:#8fa3bd;font-size:14px;margin-bottom:12px}
+  .card{background:#151c26;border-radius:16px;padding:14px;margin:12px auto;max-width:440px;text-align:left}
+  .card h2{font-size:15px;margin:0 0 8px;color:#a9c7ee;font-weight:600}
+  textarea,input,select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border-radius:10px;border:0;background:#0b0f14;color:#e8f1ff;margin:6px 0;font-family:inherit}
+  button{font-size:17px;border:0;border-radius:12px;padding:12px 16px;margin:4px 4px 4px 0;background:#5ae1ff;color:#03212b;font-weight:600;width:100%}
+  button.alt{background:#2b3a4f;color:#e8f1ff}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .count{color:#8fa3bd;font-size:13px;margin-left:auto}
+  .doodles label{display:inline-block;margin:0 10px 4px 0;font-size:16px}
+  .doodles input{width:auto;margin:0 4px 0 0}
+  .screen{background:#000;border:2px solid #2b3a4f;border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#f1efe8;
+          text-align:center;padding:10px 6px;min-height:84px;display:flex;flex-direction:column;justify-content:center;white-space:pre}
+  .screen.big{font-size:22px;line-height:1.25}
+  .screen.small{font-size:12px;line-height:1.35}
+  .hint{color:#8fa3bd;font-size:13px;margin-top:6px}
+  #status{min-height:22px;margin:8px 0;font-size:15px}
+  .ok{color:#7ee2a8}.bad{color:#ff9b9b}
+  a{color:#7fc4ff}
+</style>
+</head>
+<body>
+<h1>🐶 PixelPup notes</h1>
+<div class="sub">Chalkboard &amp; upcoming dates.</div>
+
+<div class="card" id="setup" hidden>
+  <h2>One-time setup</h2>
+  <div class="hint" style="margin:0 0 6px">Enter the same secret topic name you put in <code>NTFY_TOPIC</code> in the pup's code.</div>
+  <input id="topicIn" placeholder="your-long-random-secret" autocapitalize="off" autocomplete="off" spellcheck="false">
+  <button onclick="saveTopic()">Save</button>
+</div>
+
+<div id="main" hidden>
+  <div class="card">
+    <h2>Write on the chalkboard</h2>
+    <textarea id="msg" rows="3" maxlength="100" placeholder="Good morning, beautiful!"></textarea>
+    <div class="row"><div class="doodles" id="doodles">
+      <label><input type="radio" name="d" value="heart" checked>Heart</label>
+      <label><input type="radio" name="d" value="star">Star</label>
+      <label><input type="radio" name="d" value="paw">Paw</label>
+      <label><input type="radio" name="d" value="none">None</label>
+    </div><span class="count" id="count">0/100</span></div>
+    <div class="hint" id="warn" hidden>Emoji and accents can't be shown on the little screen, so they'll be left out.</div>
+    <h2 style="margin-top:12px">What she'll see</h2>
+    <div class="screen big" id="preview"></div>
+    <button id="send" onclick="sendNote()">Send note</button>
+  </div>
+
+  <div class="card">
+    <h2>Upcoming date countdown</h2>
+    <input id="evTitle" maxlength="20" placeholder="Event title (e.g. Date Night)">
+    <input id="evDate" type="date">
+    <button class="alt" id="sendEv" onclick="sendCountdown()">Add countdown</button>
+    <div class="hint">Shows automatically on the board every other morning and on the day!</div>
+  </div>
+
+  <div class="card">
+    <h2>Extras</h2>
+    <button class="alt" onclick="sendCmd('!love','Hearts sent')">Send hearts 💖</button>
+  </div>
+
+  <div id="status"></div>
+  <div class="hint">Sending to: <b id="topicShow"></b><br><a id="topicLink" target="_blank" rel="noopener">Check messages arrived</a> · <a href="#" onclick="changeTopic();return false">Change topic</a></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'pixelpup_topic';
+let topic = '';
+
+function loadTopic() {
+  const m = location.hash.match(/topic=([^&]+)/);
+  if (m) { try { localStorage.setItem(KEY, decodeURIComponent(m[1])); } catch (e) {} topic = decodeURIComponent(m[1]); }
+  else { try { topic = localStorage.getItem(KEY) || ''; } catch (e) {} }
+  $('setup').hidden = !!topic; $('main').hidden = !topic;
+  $('topicShow').textContent = topic;
+  $('topicLink').href = 'https://ntfy.sh/' + encodeURIComponent(topic);
+}
+function saveTopic() {
+  const t = $('topicIn').value.trim();
+  if (t.length < 6) { alert('Enter your secret topic name.'); return; }
+  try { localStorage.setItem(KEY, t); } catch (e) {}
+  topic = t; loadTopic();
+}
+function changeTopic() { try { localStorage.removeItem(KEY); } catch (e) {} topic = ''; history.replaceState(null, '', location.pathname); loadTopic(); }
+
+function wrap(s, max, maxLines) {
+  const out = []; let cur = '';
+  for (let w of s.split(' ')) {
+    while (w.length > max) {
+      if (cur) { out.push(cur); cur = ''; }
+      out.push(w.slice(0, max)); w = w.slice(max);
+    }
+    if ((cur ? cur.length + 1 : 0) + w.length > max) { out.push(cur); cur = w; }
+    else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) out.push(cur);
+  return out.slice(0, maxLines);
+}
+function clean(s) {
+  return s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
+          .replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^!+/, '').trim().slice(0, 100);
+}
+function updatePreview() {
+  const raw = $('msg').value, txt = clean(raw);
+  $('count').textContent = raw.length + '/100';
+  $('warn').hidden = !(/[^\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014\u2026\n]/.test(raw));
+  let lines = wrap(txt, 11, 5), size = 'big';
+  if (lines.length > 3) size = 'small';
+  $('preview').className = 'screen ' + size;
+  $('preview').textContent = lines.length ? lines.join('\n') : '(nothing yet)';
+}
+
+// Returns true if ntfy confirmed it, false if it was sent but the browser couldn't read the reply
+async function publish(message, tags) {
+  const url = 'https://ntfy.sh/' + encodeURIComponent(topic) + (tags ? '?tags=' + tags.join(',') : '');
+  let res;
+  try { res = await fetch(url, { method: 'POST', body: message }); }
+  catch (e) { await fetch(url, { method: 'POST', body: message, mode: 'no-cors' }); return false; }
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return true;
+}
+function say(msg, ok) { const s = $('status'); s.textContent = msg; s.className = ok ? 'ok' : 'bad'; }
+
+async function sendNote() {
+  const txt = clean($('msg').value);
+  if (!txt) { say('Write something first', false); return; }
+  const doodle = document.querySelector('input[name=d]:checked').value;
+  $('send').disabled = true;
+  try { const ok = await publish(txt, [doodle]); say(ok ? 'Sent! It will reach the pup within a minute.' : 'Sent, but not confirmed. Check messages arrived.', ok); $('msg').value = ''; updatePreview(); }
+  catch (e) { say("Couldn't send (" + e.message + ").", false); }
+  $('send').disabled = false;
+}
+async function sendCountdown() {
+  const title = clean($('evTitle').value).slice(0, 20);
+  const date = $('evDate').value;
+  if (!title || !date) { say('Enter both an event title and date', false); return; }
+  $('sendEv').disabled = true;
+  try { const ok = await publish('!event ' + date + ' ' + title, ['star']); say(ok ? 'Countdown added!' : 'Sent, but not confirmed. Check messages arrived.', ok); $('evTitle').value = ''; }
+  catch (e) { say("Couldn't send (" + e.message + ").", false); }
+  $('sendEv').disabled = false;
+}
+async function sendCmd(cmd, okMsg) {
+  try { const ok = await publish(cmd); say(ok ? okMsg + '!' : 'Sent, but not confirmed. Check messages arrived.', ok); }
+  catch (e) { say("Couldn't send (" + e.message + ").", false); }
+}
+
+$('msg').addEventListener('input', updatePreview);
+loadTopic(); updatePreview();
+</script>
+</body>
+</html>
