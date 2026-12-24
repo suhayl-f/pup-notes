@@ -44,26 +44,41 @@
 <script>
   const topicEl = document.getElementById('topic');
   try { topicEl.value = localStorage.getItem('pup_topic') || ''; } catch (e) {}
-  function send(message, tags) {
+
+  async function send(message, tags) {
     const t = topicEl.value.trim();
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(t)) { alert('Enter your secret topic (letters, numbers, - and _ only).'); return Promise.resolve(false); }
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(t)) {
+      alert('Enter your secret topic (letters, numbers, - and _ only).');
+      return false;
+    }
     try { localStorage.setItem('pup_topic', t); } catch (e) {}
-    const url = 'https://ntfy.sh/' + t + (tags ? '?tags=' + tags : '');
-    return fetch(url, { method: 'POST', body: message })
-      .then(r => { if (!r.ok) throw new Error(); return true; })
-      .catch(() => { alert('Could not send. Check your internet connection and try again.'); return false; });
+
+    const payload = { topic: t, message: message };
+    if (tags && tags !== 'none') payload.tags = [tags];
+
+    try {
+      const r = await fetch('https://ntfy.sh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) {
+        alert('ntfy.sh returned error ' + r.status + '. Try a different secret topic name!');
+        return false;
+      }
+      return true;
+    } catch (err) {
+      alert('Browser blocked the request (' + err.message + '). Check if an ad-blocker or Brave Shields is blocking ntfy.sh.');
+      return false;
+    }
   }
-  function sendNote() {
-    const t = document.getElementById('txt').value.trim();
-    if (!t) { alert('Write a note first.'); return; }
-    const tags = ['none', 'heart', 'star', 'paw'][document.getElementById('ico').value];
-    send(t, tags).then(ok => { if (ok) alert('Note sent!'); });
-  }
-  function addEvent() {
-    const t = document.getElementById('title').value.trim();
-    const d = document.getElementById('date').value;
-    if (!t || !d) { alert('Enter a title and date.'); return; }
-    send('!event ' + d + ' ' + t).then(ok => { if (ok) alert('Countdown sent!'); });
+
+  function saveLook() {
+    const v = id => document.getElementById(id).value;
+    let msg = '!style ' + ['plt', 'rug', 'col', 'bwl', 'hat'].map(k => k + '=' + v(k)).join(' ');
+    const name = v('n').trim();
+    if (name) msg += ' name=' + name;
+    send(msg).then(ok => { if (ok) alert('Sent! Your puppy updates within about a minute.'); });
   }
 </script>
 </body>
