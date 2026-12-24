@@ -52,7 +52,7 @@
     }
     try { localStorage.setItem('pup_topic', t); } catch (e) {}
 
-    let url = 'https://ntfy.sh' + encodeURIComponent(t);
+    let url = 'https://ntfy.sh/' + encodeURIComponent(t);
     if (tag && tag !== 'none') url += '?tags=' + encodeURIComponent(tag);
 
     try {
