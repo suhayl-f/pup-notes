@@ -73,12 +73,29 @@
     }
   }
 
-  function saveLook() {
-    const v = id => document.getElementById(id).value;
-    let msg = '!style ' + ['plt', 'rug', 'col', 'bwl', 'hat'].map(k => k + '=' + v(k)).join(' ');
-    const name = v('n').trim();
-    if (name) msg += ' name=' + name;
-    send(msg).then(ok => { if (ok) alert('Sent! Your puppy updates within about a minute.'); });
+  function sendNote() {
+    const msg = document.getElementById('txt').value.trim();
+    if (!msg) return;
+    const tagMap = { '0': 'none', '1': 'heart', '2': 'star', '3': 'paw' };
+    const tag = tagMap[document.getElementById('ico').value] || 'heart';
+    send(msg, tag).then(ok => {
+      if (ok) {
+        document.getElementById('txt').value = '';
+        alert('Note sent! Your puppy delivers it within a minute.');
+      }
+    });
+  }
+
+  function addEvent() {
+    const title = document.getElementById('title').value.trim();
+    const date = document.getElementById('date').value;
+    if (!title || !date) { alert('Enter both an event title and date.'); return; }
+    send(`!event ${date} ${title}`, 'star').then(ok => {
+      if (ok) {
+        document.getElementById('title').value = '';
+        alert('Countdown added!');
+      }
+    });
   }
 </script>
 </body>
