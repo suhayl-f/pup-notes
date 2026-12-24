@@ -120,14 +120,13 @@ function updatePreview() {
 }
 
 async function publish(message, tags) {
-  let url = 'https://ntfy.sh/' + encodeURIComponent(topic);
-  if (tags && tags.length && tags[0] !== 'none') url += '?tags=' + encodeURIComponent(tags[0]);
-  await fetch(url, {
+  const body = { topic: topic, message: message };
+  if (tags && tags.length && tags[0] !== 'none') body.tags = tags;
+  const res = await fetch('https://ntfy.sh', {
     method: 'POST',
-    mode: 'no-cors',
-    referrerPolicy: 'no-referrer',
-    body: message
+    body: JSON.stringify(body)
   });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
 }
 function say(msg, ok) { const s = $('status'); s.textContent = msg; s.className = ok ? 'ok' : 'bad'; }
 
