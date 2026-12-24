@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixelPup - Chalkboard &amp; Dates</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #101b18; color: #f5f0e8; max-width: 460px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p.sub { color: #8eb5a6; margin: 0 0 20px; font-size: 14px; }
+  .card { background: #192b26; border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  label { display: block; font-size: 13px; color: #a8cdc0; margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #2e5247; background: #0e1714; color: #fff; font-size: 15px; }
+  button { width: 100%; margin-top: 14px; padding: 11px; border: none; border-radius: 10px; background: #f7dc79; color: #101b18; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .note { font-size: 13px; color: #8eb5a6; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <h1>Chalkboard &amp; Upcoming Dates</h1>
+  <p class="sub">Enter your secret topic once. Works from anywhere with internet.</p>
+  <div class="card">
+    <label>Secret topic</label>
+    <input id="topic" placeholder="same as NTFY_TOPIC on the pup" autocapitalize="off" autocorrect="off">
+  </div>
+  <div class="card">
+    <label>Quick Send Chalkboard Note</label>
+    <textarea id="txt" rows="3" maxlength="100" placeholder="Thinking of you today!"></textarea>
+    <label>Chalk Doodle</label>
+    <select id="ico">
+      <option value="0">None</option>
+      <option value="1" selected>Heart</option>
+      <option value="2">Star</option>
+      <option value="3">Paw</option>
+    </select>
+    <button onclick="sendNote()">Send Note</button>
+  </div>
+  <div class="card">
+    <label>Quick Add Countdown</label>
+    <input id="title" maxlength="20" placeholder="e.g. Anniversary">
+    <label>Date</label>
+    <input id="date" type="date">
+    <button onclick="addEvent()">Add Countdown</button>
+  </div>
+<script>
+  const topicEl = document.getElementById('topic');
+  try { topicEl.value = localStorage.getItem('pup_topic') || ''; } catch (e) {}
+  function send(message, tags) {
+    const t = topicEl.value.trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(t)) { alert('Enter your secret topic (letters, numbers, - and _ only).'); return Promise.resolve(false); }
+    try { localStorage.setItem('pup_topic', t); } catch (e) {}
+    const url = 'https://ntfy.sh/' + t + (tags ? '?tags=' + tags : '');
+    return fetch(url, { method: 'POST', body: message })
+      .then(r => { if (!r.ok) throw new Error(); return true; })
+      .catch(() => { alert('Could not send. Check your internet connection and try again.'); return false; });
+  }
+  function sendNote() {
+    const t = document.getElementById('txt').value.trim();
+    if (!t) { alert('Write a note first.'); return; }
+    const tags = ['none', 'heart', 'star', 'paw'][document.getElementById('ico').value];
+    send(t, tags).then(ok => { if (ok) alert('Note sent!'); });
+  }
+  function addEvent() {
+    const t = document.getElementById('title').value.trim();
+    const d = document.getElementById('date').value;
+    if (!t || !d) { alert('Enter a title and date.'); return; }
+    send('!event ' + d + ' ' + t).then(ok => { if (ok) alert('Countdown sent!'); });
+  }
+</script>
+</body>
+</html>
