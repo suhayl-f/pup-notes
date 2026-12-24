@@ -122,10 +122,8 @@ function updatePreview() {
 async function publish(message, tags) {
   const body = { topic: topic, message: message };
   if (tags && tags.length && tags[0] !== 'none') body.tags = tags;
-  const res = await fetch('https://ntfy.sh', {
-    method: 'POST',
-    body: JSON.stringify(body)
-  });
+  const endpoint = new URL('/', 'https://ntfy.sh').href;
+  const res = await fetch(endpoint, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
 }
 function say(msg, ok) { const s = $('status'); s.textContent = msg; s.className = ok ? 'ok' : 'bad'; }
@@ -136,7 +134,7 @@ async function sendNote() {
   const doodle = document.querySelector('input[name=d]:checked').value;
   $('send').disabled = true;
   try { await publish(txt, [doodle]); say('Sent! It will reach the pup within a minute.', true); $('msg').value = ''; updatePreview(); }
-  catch (e) { say("Couldn't send (" + e.message + "). Check your connection and try again.", false); }
+  catch (e) { say("Couldn't send (" + e.message + ").", false); }
   $('send').disabled = false;
 }
 async function sendCountdown() {
