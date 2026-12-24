@@ -12,7 +12,6 @@
   label { display: block; font-size: 13px; color: #a8cdc0; margin: 10px 0 4px; }
   input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #2e5247; background: #0e1714; color: #fff; font-size: 15px; }
   button { width: 100%; margin-top: 14px; padding: 11px; border: none; border-radius: 10px; background: #f7dc79; color: #101b18; font-weight: 700; font-size: 15px; cursor: pointer; }
-  .note { font-size: 13px; color: #8eb5a6; margin-top: 12px; }
 </style>
 </head>
 <body>
@@ -27,25 +26,25 @@
     <textarea id="txt" rows="3" maxlength="100" placeholder="Thinking of you today!"></textarea>
     <label>Chalk Doodle</label>
     <select id="ico">
-      <option value="0">None</option>
-      <option value="1" selected>Heart</option>
-      <option value="2">Star</option>
-      <option value="3">Paw</option>
+      <option value="none">None</option>
+      <option value="heart" selected>Heart</option>
+      <option value="star">Star</option>
+      <option value="paw">Paw</option>
     </select>
-    <button onclick="sendNote()">Send Note</button>
+    <button type="button" onclick="sendNote()">Send Note</button>
   </div>
   <div class="card">
     <label>Quick Add Countdown</label>
     <input id="title" maxlength="20" placeholder="e.g. Anniversary">
     <label>Date</label>
     <input id="date" type="date">
-    <button onclick="addEvent()">Add Countdown</button>
+    <button type="button" onclick="addEvent()">Add Countdown</button>
   </div>
 <script>
   const topicEl = document.getElementById('topic');
   try { topicEl.value = localStorage.getItem('pup_topic') || ''; } catch (e) {}
 
-  async function send(message, tags) {
+  async function send(message, tag) {
     const t = topicEl.value.trim();
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(t)) {
       alert('Enter your secret topic (letters, numbers, - and _ only).');
@@ -53,35 +52,30 @@
     }
     try { localStorage.setItem('pup_topic', t); } catch (e) {}
 
-    const payload = { topic: t, message: message };
-    if (tags && tags !== 'none') payload.tags = [tags];
+    let url = 'https://ntfy.sh' + encodeURIComponent(t);
+    if (tag && tag !== 'none') url += '?tags=' + encodeURIComponent(tag);
 
     try {
-      const r = await fetch('https://ntfy.sh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const r = await fetch(url, { method: 'POST', body: message });
       if (!r.ok) {
-        alert('ntfy.sh returned error ' + r.status + '. Try a different secret topic name!');
+        alert('ntfy.sh returned error ' + r.status + '. Try a longer secret topic name!');
         return false;
       }
       return true;
     } catch (err) {
-      alert('Browser blocked the request (' + err.message + '). Check if an ad-blocker or Brave Shields is blocking ntfy.sh.');
+      alert('Network blocked (' + err.message + '). Try switching between Wi-Fi and mobile data to test.');
       return false;
     }
   }
 
   function sendNote() {
     const msg = document.getElementById('txt').value.trim();
-    if (!msg) return;
-    const tagMap = { '0': 'none', '1': 'heart', '2': 'star', '3': 'paw' };
-    const tag = tagMap[document.getElementById('ico').value] || 'heart';
+    if (!msg) { alert('Write a note first!'); return; }
+    const tag = document.getElementById('ico').value;
     send(msg, tag).then(ok => {
       if (ok) {
         document.getElementById('txt').value = '';
-        alert('Note sent! Your puppy delivers it within a minute.');
+        alert('Note sent! Your puppy delivers it within 60 seconds.');
       }
     });
   }
@@ -89,8 +83,8 @@
   function addEvent() {
     const title = document.getElementById('title').value.trim();
     const date = document.getElementById('date').value;
-    if (!title || !date) { alert('Enter both an event title and date.'); return; }
-    send(`!event ${date} ${title}`, 'star').then(ok => {
+    if (!title || !date) { alert('Enter both an event title and a date.'); return; }
+    send('!event ' + date + ' ' + title, 'star').then(ok => {
       if (ok) {
         document.getElementById('title').value = '';
         alert('Countdown added!');
